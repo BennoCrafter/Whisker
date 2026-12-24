@@ -65,7 +65,7 @@ struct OnboardingView: View {
         case .accessibility:
             OnboardingPage(
                 symbol: "keyboard.fill", color: .indigo, title: "Press keys for you",
-                text: "Actions like Copy and Lock Screen press keys for you."
+                text: "Actions like Copy and Lock Screen need this."
             ) { PermissionRow(permission: .accessibility, showsReason: false) { FrontWindow.bringToFront("onboarding") }.onboardingCard() }
         case .mouse:
             OnboardingPage(
