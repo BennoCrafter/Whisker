@@ -1,0 +1,70 @@
+import AppKit
+
+/// What a mouse button or ring item does.
+enum Action: Codable, Hashable {
+    /// The button keeps its built-in function.
+    case standard
+    case nothing
+    case ring
+    case system(SystemAction)
+    case shortcut(KeyCombo)
+    case openFile(path: String)
+    case openLink(String)
+    case appleShortcut(String)
+    case text(String)
+    case mouse(MouseCommand)
+    case plugin(extensionID: String, actionID: String)
+}
+
+enum MouseCommand: String, Codable, CaseIterable, Identifiable {
+    case dpiUp, dpiDown, toggleWheelMode, computer1, computer2, computer3
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .dpiUp: "Faster Pointer"
+        case .dpiDown: "Slower Pointer"
+        case .toggleWheelMode: "Switch Wheel Mode"
+        case .computer1: "Switch to Computer 1"
+        case .computer2: "Switch to Computer 2"
+        case .computer3: "Switch to Computer 3"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .dpiUp: "hare.fill"
+        case .dpiDown: "tortoise.fill"
+        case .toggleWheelMode: "arrow.up.and.down.circle"
+        case .computer1: "1.circle"
+        case .computer2: "2.circle"
+        case .computer3: "3.circle"
+        }
+    }
+}
+
+struct KeyCombo: Codable, Hashable {
+    var keyCode: UInt16
+    var flags: UInt64
+    var label: String
+
+    static let allowedFlags: NSEvent.ModifierFlags = [.command, .option, .control, .shift, .function]
+
+    init(event: NSEvent) {
+        let modifiers = event.modifierFlags.intersection(Self.allowedFlags)
+        keyCode = event.keyCode
+        flags = UInt64(modifiers.rawValue)
+        let symbols = [(NSEvent.ModifierFlags.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]
+        label = symbols.filter { modifiers.contains($0.0) }.map(\.1).joined() + Self.keyName(event)
+    }
+
+    private static func keyName(_ event: NSEvent) -> String {
+        let special: [UInt16: String] = [
+            36: "↩", 48: "⇥", 49: "Space", 51: "⌫", 53: "⎋", 76: "⌅", 115: "↖", 116: "⇞", 117: "⌦", 119: "↘", 121: "⇟",
+            123: "←", 124: "→", 125: "↓", 126: "↑", 122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7",
+            100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12",
+        ]
+        return special[event.keyCode] ?? event.charactersIgnoringModifiers?.uppercased() ?? "Key \(event.keyCode)"
+    }
+}
