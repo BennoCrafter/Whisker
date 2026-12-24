@@ -1,0 +1,167 @@
+import RealityKit
+import SwiftUI
+
+/// A mouse to rotate by dragging, with buttons to click.
+struct MouseModelView: View {
+    let url: URL
+    let controls: [Control]
+    let selection: UInt16?
+    let held: Set<UInt16>
+    let onSelect: (UInt16) -> Void
+
+    @State private var scene = MouseScene()
+    @State private var hovered: UInt16?
+    @State private var yaw = -0.75
+    @State private var pitch = 0.6
+    @State private var zoom = 1.0
+    @GestureState private var drag = CGSize.zero
+    @GestureState private var pinch = 1.0
+
+    var body: some View {
+        RealityView { content in
+            content.camera = .virtual
+            await scene.load(url)
+            content.add(scene.root)
+            scene.content = content
+            scene.show(selection: selection, hovered: hovered, held: held)
+        } update: { _ in
+            scene.rotate(
+                yaw: yaw + drag.width * 0.01,
+                pitch: Self.limit(pitch + drag.height * 0.01),
+                zoom: min(max(zoom * pinch, 0.6), 2.2)
+            )
+            scene.show(selection: selection, hovered: hovered, held: held)
+        }
+        .gesture(
+            DragGesture(minimumDistance: 4)
+                .updating($drag) { value, state, _ in state = value.translation }
+                .onEnded {
+                    yaw += $0.translation.width * 0.01
+                    pitch = Self.limit(pitch + $0.translation.height * 0.01)
+                }
+        )
+        .simultaneousGesture(
+            MagnifyGesture()
+                .updating($pinch) { value, state, _ in state = value.magnification }
+                .onEnded { zoom = min(max(zoom * $0.magnification, 0.6), 2.2) }
+        )
+        .simultaneousGesture(
+            SpatialTapGesture().onEnded { if let id = scene.control(at: $0.location) { onSelect(id) } }
+        )
+        .onContinuousHover { phase in
+            if case .active(let point) = phase { hovered = scene.control(at: point) } else { hovered = nil }
+        }
+        .onChange(of: selection) { _, id in turn(to: id) }
+        .overlay(alignment: .bottom) {
+            Text(caption).font(.callout).padding(.horizontal, 12).padding(.vertical, 6).glassEffect().padding(12)
+        }
+        // The list next to the model offers the same buttons to VoiceOver and the keyboard.
+        .accessibilityHidden(true)
+    }
+
+    private var caption: String {
+        controls.first { $0.id == hovered }?.name ?? "Drag to rotate, click a button to change it"
+    }
+
+    private static func limit(_ pitch: Double) -> Double { min(max(pitch, -1.4), 1.5) }
+
+    /// Rotates a button that was picked in the list to the front, unless it is already visible.
+    private func turn(to id: UInt16?) {
+        guard let id, hovered != id, let target = scene.view(of: id) else { return }
+        let start = (yaw, pitch)
+        // The short way around.
+        let end = (start.0 + remainder(target.yaw - start.0, 2 * .pi), target.pitch)
+        Task {
+            for step in 1...24 {
+                let t = Double(step) / 24, eased = t * t * (3 - 2 * t)
+                yaw = start.0 + (end.0 - start.0) * eased
+                pitch = start.1 + (end.1 - start.1) * eased
+                try? await Task.sleep(for: .milliseconds(12))
+            }
+        }
+    }
+}
+
+@MainActor
+private final class MouseScene {
+    let root = Entity()
+    var content: RealityViewCameraContent?
+
+    private let pivot = Entity()
+    private var parts: [UInt16: [ModelEntity]] = [:]
+    private var materials: [ObjectIdentifier: [any RealityKit.Material]] = [:]
+    private var shown: (selection: UInt16?, hovered: UInt16?, held: Set<UInt16>) = (nil, nil, [])
+
+    func load(_ url: URL) async {
+        guard pivot.children.isEmpty, let model = try? await Entity(contentsOf: url) else { return }
+        // Any size of model fills the view.
+        let bounds = model.visualBounds(relativeTo: nil)
+        let scale = 1 / max(bounds.extents.x, bounds.extents.y, bounds.extents.z)
+        model.scale *= scale
+        model.position = -bounds.center * scale
+        pivot.addChild(model)
+        root.addChild(pivot)
+        await collect(model, control: nil)
+
+        let camera = PerspectiveCamera()
+        camera.camera.fieldOfViewInDegrees = 32
+        camera.position = [0, 0, 2.1]
+        root.addChild(camera)
+        for (position, intensity) in [(SIMD3<Float>(-1.5, 2.5, 2), Float(3500)), ([2.5, 1, 1.5], 1800), ([0, 1.5, -3], 2500)] {
+            let light = DirectionalLight()
+            light.light.intensity = intensity
+            light.look(at: .zero, from: position, relativeTo: nil)
+            root.addChild(light)
+        }
+    }
+
+    /// Finds the parts named after a control ID and makes everything clickable, so hidden parts stay hidden behind the body.
+    private func collect(_ entity: Entity, control: UInt16?) async {
+        let name = entity.name
+        let control = name.hasPrefix("control_") ? UInt16(name.dropFirst(8).prefix(4), radix: 16) ?? control : control
+        if let part = entity as? ModelEntity, let mesh = part.model?.mesh {
+            materials[ObjectIdentifier(part)] = part.model?.materials
+            if let control { parts[control, default: []].append(part) }
+            if let shape = try? await ShapeResource.generateStaticMesh(from: mesh) {
+                part.collision = CollisionComponent(shapes: [shape])
+            }
+        }
+        for child in entity.children { await collect(child, control: control) }
+    }
+
+    func rotate(yaw: Double, pitch: Double, zoom: Double) {
+        pivot.orientation = simd_quatf(angle: Float(pitch), axis: [1, 0, 0]) * simd_quatf(angle: Float(yaw), axis: [0, 1, 0])
+        pivot.scale = SIMD3(repeating: Float(zoom))
+    }
+
+    func control(at point: CGPoint) -> UInt16? {
+        guard let hit = content?.hitTest(point: point, in: .local, query: .nearest).first else { return nil }
+        return parts.first { $0.value.contains { $0 === hit.entity } }?.key
+    }
+
+    /// The rotation that brings a part to the front.
+    func view(of id: UInt16) -> (yaw: Double, pitch: Double)? {
+        guard let part = parts[id]?.first else { return nil }
+        let center = part.visualBounds(relativeTo: pivot).center
+        return (-atan2(Double(center.x), max(Double(center.z), 0.05)), 0.55)
+    }
+
+    func show(selection: UInt16?, hovered: UInt16?, held: Set<UInt16>) {
+        guard shown != (selection, hovered, held) || materials.isEmpty == false && shown.selection == nil else { return }
+        shown = (selection, hovered, held)
+        for (id, entities) in parts {
+            let glow: (color: NSColor, intensity: Float)? =
+                held.contains(id) ? (.systemGreen, 1.2) : id == selection ? (.controlAccentColor, 0.9) : id == hovered ? (.controlAccentColor, 0.35) : nil
+            for entity in entities {
+                guard let original = materials[ObjectIdentifier(entity)] else { continue }
+                entity.model?.materials = original.map { material in
+                    guard let glow else { return material }
+                    var lit = material as? PhysicallyBasedMaterial ?? PhysicallyBasedMaterial()
+                    lit.emissiveColor = .init(color: glow.color)
+                    lit.emissiveIntensity = glow.intensity
+                    return lit
+                }
+            }
+        }
+    }
+}

@@ -2,51 +2,75 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let mouse = Mouse()
-    let ring = Ring()
+    let model = AppModel()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The unit tests run inside the app and must not touch the real mouse.
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
-        mouse.onHapticPanel = { [ring] in ring.panelButton(isDown: $0) }
-        ring.onTick = { [mouse] in mouse.tick() }
-        mouse.start()
-        Accessibility.request()
+        model.start()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task {
-            await mouse.stop()
+            await model.stop()
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
     }
 }
 
-/// Needed for the ring actions that press keys.
-enum Accessibility {
-    static var isGranted: Bool { AXIsProcessTrusted() }
-
-    static func request() {
-        // The value of kAXTrustedCheckOptionPrompt, which Swift 6 rejects as a mutable global.
-        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-    }
-}
-
 @main
 struct DaumenkinoApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+    @AppStorage("isOnboarded") private var isOnboarded = false
 
     var body: some Scene {
         MenuBarExtra("Daumenkino", systemImage: "circle.hexagongrid.fill") {
-            MenuView(mouse: delegate.mouse)
+            MenuContent().environment(delegate.model)
         }
-        .menuBarExtraStyle(.window)
 
-        Window("Button Detection", id: DetectionView.windowID) {
-            DetectionView(mouse: delegate.mouse)
+        Window("Daumenkino Settings", id: "settings") {
+            SettingsView().environment(delegate.model)
         }
-        .windowResizability(.contentMinSize)
-        .defaultLaunchBehavior(.suppressed)
+        .defaultSize(width: 980, height: 680)
+        // "-openSettings YES" opens the window at launch, for screenshots and debugging.
+        .defaultLaunchBehavior(UserDefaults.standard.bool(forKey: "openSettings") ? .presented : .suppressed)
+
+        Window("Welcome to Daumenkino", id: "onboarding") {
+            OnboardingView().environment(delegate.model)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .defaultLaunchBehavior(isOnboarded ? .suppressed : .presented)
+    }
+}
+
+private struct MenuContent: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+    @AppStorage("isOnboarded") private var isOnboarded = false
+
+    var body: some View {
+        if model.hub.mice.isEmpty {
+            Text(model.hub.isOpen ? "No mouse connected" : "Needs permission to read the mouse")
+        }
+        ForEach(model.hub.mice) { mouse in
+            if let battery = mouse.battery {
+                Text("\(mouse.name): \(battery) %\(mouse.isCharging ? ", charging" : "")")
+            } else {
+                Text(mouse.name)
+            }
+        }
+        if OptionsPlus.isRunning {
+            Text("Quit Logi Options+, it uses the same buttons")
+        }
+        Divider()
+        Button(isOnboarded ? "Settings…" : "Finish Setup…") {
+            openWindow(id: isOnboarded ? "settings" : "onboarding")
+            NSApp.activate()
+        }
+        .keyboardShortcut(",")
+        Button("Quit Daumenkino") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
     }
 }
