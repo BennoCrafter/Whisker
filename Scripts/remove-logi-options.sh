@@ -1,6 +1,8 @@
 #!/bin/zsh
 # Permanently removes Logi Options+, its helpers, data and permissions.
 # Keeps LogiRightSight, the webcam helper. Run as your normal user: it asks for the admin password.
+# `sh script` would ignore the first line and run this in bash.
+[ -n "${ZSH_VERSION:-}" ] || exec /bin/zsh "$0" "$@"
 set -u
 [[ $EUID -eq 0 ]] && { echo "Run this without sudo."; exit 1; }
 
