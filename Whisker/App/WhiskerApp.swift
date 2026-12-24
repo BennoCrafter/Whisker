@@ -25,7 +25,7 @@ struct WhiskerApp: App {
     @AppStorage("isOnboarded") private var isOnboarded = false
 
     var body: some Scene {
-        MenuBarExtra("Whisker", systemImage: "circle.hexagongrid.fill") {
+        MenuBarExtra("Whisker", systemImage: "computermouse.fill") {
             MenuContent().environment(delegate.model)
         }
 
