@@ -1,28 +1,6 @@
 import AppKit
 import SwiftUI
 
-enum RingGeometry {
-    static let size: CGFloat = 340
-    static let radius: CGFloat = 120
-    static let deadZone: CGFloat = 45
-
-    /// The item in the direction of `offset` from the ring's center (y pointing up), clockwise from the top.
-    static func item(at offset: CGPoint, count: Int) -> Int? {
-        guard hypot(offset.x, offset.y) >= deadZone else { return nil }
-        let turn = atan2(offset.x, offset.y) / (2 * .pi)
-        return (Int((turn * Double(count)).rounded()) + count) % count
-    }
-
-    /// Centers the ring on the cursor but keeps it fully on screen.
-    static func frame(around cursor: CGPoint, in screen: CGRect) -> CGRect {
-        CGRect(
-            x: min(max(cursor.x - size / 2, screen.minX), screen.maxX - size),
-            y: min(max(cursor.y - size / 2, screen.minY), screen.maxY - size),
-            width: size, height: size
-        )
-    }
-}
-
 private final class RingPanel: NSPanel {
     var onCancel: () -> Void = {}
     // Lets Escape reach the ring without activating the app.
@@ -31,32 +9,39 @@ private final class RingPanel: NSPanel {
 }
 
 @MainActor @Observable
-final class Ring {
-    private(set) var selection: RingAction?
+final class RingController {
+    private(set) var selection: RingSelection?
+    private(set) var items: [RingItem] = []
 
-    @ObservationIgnored var onTick: () -> Void = {}
+    @ObservationIgnored var onOpen: () -> Void = {}
+    @ObservationIgnored var onMove: () -> Void = {}
+    @ObservationIgnored var onPick: (Action) -> Void = { _ in }
+
+    @ObservationIgnored private(set) var geometry = RingGeometry(layout: RingLayout(), children: [])
     @ObservationIgnored private var panel: RingPanel?
     @ObservationIgnored private var monitors: [Any] = []
     @ObservationIgnored private var openedAt = Date.now
     @ObservationIgnored private var origin = CGPoint.zero
 
     /// Hold, move and release picks an item. A short tap leaves the ring open for a click.
-    func panelButton(isDown: Bool) {
-        if isDown {
-            if panel == nil { open() } else { pick(selection) }
-        } else if panel != nil, selection != nil || Date.now.timeIntervalSince(openedAt) > 0.4 {
-            pick(selection)
-        }
+    func press(items: [RingItem], layout: RingLayout, model: AppModel) {
+        if panel == nil { open(items: items, layout: layout, model: model) } else { pick() }
     }
 
-    func open() {
-        guard panel == nil else { return }
+    func release() {
+        if panel != nil, selection != nil || Date.now.timeIntervalSince(openedAt) > 0.4 { pick() }
+    }
+
+    func open(items: [RingItem], layout: RingLayout, model: AppModel) {
+        guard panel == nil, !items.isEmpty else { return }
         origin = NSEvent.mouseLocation
         openedAt = .now
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(origin, $0.frame, false) }) ?? .main else { return }
+        self.items = items
+        geometry = RingGeometry(layout: layout, items: items)
 
         let panel = RingPanel(
-            contentRect: RingGeometry.frame(around: origin, in: screen.visibleFrame),
+            contentRect: geometry.frame(around: origin, in: screen.visibleFrame),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
         )
         panel.level = .popUpMenu
@@ -64,9 +49,9 @@ final class Ring {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.acceptsMouseMovedEvents = true
-        // Set explicitly, so clicks between the bubbles do not fall through to the app below.
+        // Set explicitly, so clicks between the items do not fall through to the app below.
         panel.ignoresMouseEvents = false
-        panel.contentView = NSHostingView(rootView: RingView(ring: self))
+        panel.contentView = NSHostingView(rootView: RingOverlay(ring: self).environment(model))
         panel.onCancel = { [weak self] in self?.close() }
         panel.makeKeyAndOrderFront(nil)
         self.panel = panel
@@ -79,17 +64,24 @@ final class Ring {
             NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in self?.close() },
             NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
                 guard let self, event.window === self.panel else { self?.close(); return event }
-                self.pick(self.selection)
+                self.pick()
                 return nil
             },
         ].compactMap { $0 }
-        onTick()
+        onOpen()
     }
 
-    func pick(_ action: RingAction?) {
+    /// Runs the selected item and closes the ring. A submenu stays open, so an item in it can still be clicked.
+    func pick() {
+        guard let selection else { return close() }
+        let item = items[selection.item]
+        if item.isFolder, selection.child == nil { return }
+        let action = selection.child.map { item.children[$0].action } ?? item.action
         close()
-        action?.perform()
+        onPick(action)
     }
+
+    func select(_ selection: RingSelection) { self.selection = selection }
 
     private func close() {
         monitors.forEach(NSEvent.removeMonitor)
@@ -105,59 +97,9 @@ final class Ring {
         // Near a screen edge the ring is not centered on the cursor, so wait for a real movement first.
         guard selection != nil || hypot(cursor.x - origin.x, cursor.y - origin.y) > 20 else { return }
         let offset = CGPoint(x: cursor.x - panel.frame.midX, y: cursor.y - panel.frame.midY)
-        let actions = RingAction.allCases
-        let new = RingGeometry.item(at: offset, count: actions.count).map { actions[$0] }
+        let new = geometry.selection(at: offset, current: selection)
         guard new != selection else { return }
         selection = new
-        if new != nil { onTick() }
-    }
-}
-
-private struct RingView: View {
-    let ring: Ring
-    @State private var isShown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let actions = RingAction.allCases
-        ZStack {
-            ForEach(Array(actions.enumerated()), id: \.element) { index, action in
-                let angle = Double(index) / Double(actions.count) * 2 * .pi
-                let distance = isShown || reduceMotion ? RingGeometry.radius : 40
-                RingBubble(action: action, isSelected: ring.selection == action) { ring.pick(action) }
-                    .offset(x: sin(angle) * distance, y: -cos(angle) * distance)
-            }
-            if let selection = ring.selection {
-                Text(selection.rawValue)
-                    .font(.callout.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .frame(width: 100, height: 60)
-                    .glassEffect(in: .capsule)
-            }
-        }
-        .frame(width: RingGeometry.size, height: RingGeometry.size)
-        .opacity(isShown ? 1 : 0)
-        .onAppear { withAnimation(.spring(duration: 0.22, bounce: 0.25)) { isShown = true } }
-    }
-}
-
-private struct RingBubble: View {
-    let action: RingAction
-    let isSelected: Bool
-    let perform: () -> Void
-
-    var body: some View {
-        Button(action: perform) {
-            Image(systemName: action.symbol)
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(isSelected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .frame(width: 60, height: 60)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(isSelected ? .regular.tint(.accentColor) : .regular, in: .circle)
-        .scaleEffect(isSelected ? 1.15 : 1)
-        .animation(.spring(duration: 0.15), value: isSelected)
-        .accessibilityLabel(action.rawValue)
+        if new != nil { onMove() }
     }
 }
