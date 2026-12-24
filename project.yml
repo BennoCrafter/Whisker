@@ -11,13 +11,16 @@ targets:
   Daumenkino:
     type: application
     platform: macOS
-    sources: [Daumenkino]
+    sources:
+      - path: Daumenkino
+        excludes: [Models/CREDITS.md]
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSUIElement: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_HARDENED_RUNTIME: YES
-        MARKETING_VERSION: "0.1"
+        MARKETING_VERSION: "0.2"
         CURRENT_PROJECT_VERSION: "1"
   DaumenkinoTests:
     type: bundle.unit-test
