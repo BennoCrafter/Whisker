@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import Daumenkino
+@testable import Whisker
 
 private func report(_ bytes: [UInt8], length: Int = 20) -> [UInt8] { bytes + Array(repeating: 0, count: length - bytes.count) }
 

@@ -20,23 +20,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct DaumenkinoApp: App {
+struct WhiskerApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @AppStorage("isOnboarded") private var isOnboarded = false
 
     var body: some Scene {
-        MenuBarExtra("Daumenkino", systemImage: "circle.hexagongrid.fill") {
+        MenuBarExtra("Whisker", systemImage: "circle.hexagongrid.fill") {
             MenuContent().environment(delegate.model)
         }
 
-        Window("Daumenkino Settings", id: "settings") {
+        Window("Whisker Settings", id: "settings") {
             SettingsView().environment(delegate.model).opensInFront("settings")
         }
         .defaultSize(width: 980, height: 680)
         // "-openSettings YES" opens the window at launch, for screenshots and debugging.
         .defaultLaunchBehavior(UserDefaults.standard.bool(forKey: "openSettings") ? .presented : .suppressed)
 
-        Window("Welcome to Daumenkino", id: "onboarding") {
+        Window("Welcome to Whisker", id: "onboarding") {
             OnboardingView().environment(delegate.model).opensInFront("onboarding")
         }
         .windowStyle(.hiddenTitleBar)
@@ -69,7 +69,7 @@ private struct MenuContent: View {
             FrontWindow.show(isOnboarded ? "settings" : "onboarding", openWindow)
         }
         .keyboardShortcut(",")
-        Button("Quit Daumenkino") { NSApp.terminate(nil) }
+        Button("Quit Whisker") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
 }

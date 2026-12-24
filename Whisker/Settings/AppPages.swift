@@ -164,7 +164,7 @@ struct PermissionsPage: View {
                 PermissionRow(permission: .inputMonitoring)
                 PermissionRow(permission: .accessibility)
             } footer: {
-                Text("If a permission is on in System Settings but still missing here, quit and reopen Daumenkino.").foregroundStyle(.secondary)
+                Text("If a permission is on in System Settings but still missing here, quit and reopen Whisker.").foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -178,8 +178,8 @@ enum Permission {
     var symbol: String { self == .inputMonitoring ? "computermouse.fill" : "keyboard.fill" }
     var reason: String {
         self == .inputMonitoring
-            ? "Daumenkino reads the buttons and settings of your mouse."
-            : "Daumenkino presses keys for you, for example to copy, change the volume or lock the screen."
+            ? "Whisker reads the buttons and settings of your mouse."
+            : "Whisker presses keys for you, for example to copy, change the volume or lock the screen."
     }
 
     @MainActor var isGranted: Bool { self == .inputMonitoring ? MouseHub.hasAccess : Accessibility.isGranted }
@@ -230,7 +230,7 @@ struct LaunchAtLoginToggle: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Toggle("Open Daumenkino when I log in", isOn: Binding { isOn } set: { new in
+            Toggle("Open Whisker when I log in", isOn: Binding { isOn } set: { new in
                 do {
                     if new { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
                     error = nil
@@ -276,7 +276,7 @@ struct AboutPage: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112)
-            Text("Daumenkino").font(.largeTitle.bold())
+            Text("Whisker").font(.largeTitle.bold())
             Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").foregroundStyle(.secondary)
             Text("Free and open source under the MIT license.")
             VStack(spacing: 4) {

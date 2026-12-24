@@ -49,7 +49,7 @@ struct OnboardingView: View {
         switch step {
         case .welcome:
             OnboardingPage(
-                symbol: nil, color: .clear, title: "Daumenkino",
+                symbol: nil, color: .clear, title: "Whisker",
                 text: "A ring of actions around your cursor, opened with your thumb."
             ) {
                 if OptionsPlus.isRunning {
@@ -60,7 +60,7 @@ struct OnboardingView: View {
         case .inputMonitoring:
             OnboardingPage(
                 symbol: "computermouse.fill", color: .blue, title: "Read your mouse",
-                text: "This lets Daumenkino see your mouse buttons. It ignores keyboards, and nothing leaves your Mac."
+                text: "This lets Whisker see your mouse buttons. It ignores keyboards, and nothing leaves your Mac."
             ) { PermissionRow(permission: .inputMonitoring, showsReason: false) { FrontWindow.bringToFront("onboarding") }.onboardingCard() }
         case .accessibility:
             OnboardingPage(
@@ -103,7 +103,7 @@ struct OnboardingView: View {
         case .done:
             OnboardingPage(
                 symbol: "checkmark", color: .green, title: "You're set up",
-                text: "You'll find Daumenkino in the menu bar."
+                text: "You'll find Whisker in the menu bar."
             ) { LaunchAtLoginToggle().onboardingCard() }
         }
     }

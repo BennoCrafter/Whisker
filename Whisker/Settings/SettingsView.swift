@@ -173,7 +173,7 @@ private struct WithMouse<Content: View>: View {
             ContentUnavailableView {
                 Label("Input Monitoring is off", systemImage: "lock.fill")
             } description: {
-                Text("Daumenkino needs it to read your mouse.")
+                Text("Whisker needs it to read your mouse.")
             } actions: {
                 Button("Allow…") { model.hub.requestAccess() }
             }

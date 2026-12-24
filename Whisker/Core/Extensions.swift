@@ -40,7 +40,7 @@ struct Extension: Identifiable, Equatable {
 
 @MainActor @Observable
 final class ExtensionStore {
-    static let folder = URL.applicationSupportDirectory.appending(path: "Daumenkino/Extensions")
+    static let folder = URL.applicationSupportDirectory.appending(path: "Whisker/Extensions")
 
     private(set) var extensions: [Extension] = []
     /// Folders with a manifest that cannot be read, and why.
@@ -76,7 +76,7 @@ final class ExtensionStore {
         let arguments = (isExecutable ? [] : [script.path]) + (item.arguments ?? [])
         do {
             let result = try await Command.run(
-                program, arguments, folder: owner.folder, environment: ["DAUMENKINO_FRONT_APP": frontApp ?? ""]
+                program, arguments, folder: owner.folder, environment: ["WHISKER_FRONT_APP": frontApp ?? ""]
             )
             lastErrors[extensionID] = result.status == 0 ? nil
                 : "\(item.title) stopped with code \(result.status). \(result.errors.prefix(500))"
@@ -105,8 +105,8 @@ final class ExtensionStore {
         """.utf8).write(to: folder.appending(path: "manifest.json"))
         try Data("""
         #!/bin/zsh
-        # DAUMENKINO_FRONT_APP holds the bundle ID of the app in front.
-        osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Front app"' -e 'end run' "$DAUMENKINO_FRONT_APP"
+        # WHISKER_FRONT_APP holds the bundle ID of the app in front.
+        osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Front app"' -e 'end run' "$WHISKER_FRONT_APP"
         """.utf8).write(to: folder.appending(path: "front-app.sh"))
         reload()
         NSWorkspace.shared.activateFileViewerSelecting([folder])

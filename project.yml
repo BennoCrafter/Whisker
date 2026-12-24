@@ -1,4 +1,4 @@
-name: Daumenkino
+name: Whisker
 options:
   bundleIdPrefix: com.benno
   deploymentTarget:
@@ -8,11 +8,11 @@ settings:
     DEVELOPMENT_TEAM: FL9Y5AAB4D
     SWIFT_VERSION: "6.0"
 targets:
-  Daumenkino:
+  Whisker:
     type: application
     platform: macOS
     sources:
-      - path: Daumenkino
+      - path: Whisker
         excludes: [Models/CREDITS.md]
       - path: Icon/AppIcon.icon
         type: file
@@ -25,19 +25,19 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         MARKETING_VERSION: "0.2"
         CURRENT_PROJECT_VERSION: "1"
-  DaumenkinoTests:
+  WhiskerTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [DaumenkinoTests]
+    sources: [WhiskerTests]
     dependencies:
-      - target: Daumenkino
+      - target: Whisker
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  Daumenkino:
+  Whisker:
     build:
       targets:
-        Daumenkino: all
+        Whisker: all
     test:
-      targets: [DaumenkinoTests]
+      targets: [WhiskerTests]

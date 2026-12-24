@@ -1,4 +1,4 @@
-# Daumenkino
+# Whisker
 
 A native macOS menu bar app for Logitech mice. It opens a ring of actions from the thumb panel of the MX Master 4, gives the other buttons new jobs and changes the settings stored in the mouse, without Logi Options+.
 
@@ -20,7 +20,7 @@ The MX Master 4 has been tested over Bluetooth. Other Logitech mice with HID++ 2
 ```sh
 brew install xcodegen
 xcodegen
-open Daumenkino.xcodeproj
+open Whisker.xcodeproj
 ```
 
 Set your own team in `project.yml`. macOS ties permissions to the signature, so an unsigned build asks again after every change.
@@ -29,7 +29,7 @@ Set your own team in `project.yml`. macOS ties permissions to the signature, so 
 
 ## Add a mouse
 
-A mouse without a profile already works. A profile adds its proper name and a 3D model. Put a JSON file in `Daumenkino/Mice`, or in `~/Library/Application Support/Daumenkino/Mice` to try it without building:
+A mouse without a profile already works. A profile adds its proper name and a 3D model. Put a JSON file in `Whisker/Mice`, or in `~/Library/Application Support/Whisker/Mice` to try it without building:
 
 ```json
 {
@@ -43,7 +43,7 @@ A mouse without a profile already works. A profile adds its proper name and a 3D
 
 ## Write an extension
 
-Choose Create Example on the Extensions page, or make a folder in `~/Library/Application Support/Daumenkino/Extensions` with a `manifest.json`:
+Choose Create Example on the Extensions page, or make a folder in `~/Library/Application Support/Whisker/Extensions` with a `manifest.json`:
 
 ```json
 {
@@ -56,10 +56,10 @@ Choose Create Example on the Extensions page, or make a folder in `~/Library/App
 }
 ```
 
-`symbol` is the name of an SF Symbol. Executable scripts run directly, others in zsh. The bundle ID of the app in front is in `DAUMENKINO_FRONT_APP`. Extensions stay off until you turn them on, because their scripts can do everything you can.
+`symbol` is the name of an SF Symbol. Executable scripts run directly, others in zsh. The bundle ID of the app in front is in `WHISKER_FRONT_APP`. Extensions stay off until you turn them on, because their scripts can do everything you can.
 
 ## License
 
-The code is under the [MIT license](LICENSE). The 3D model is not: it is based on [Logitech MX Master 4 3D Scan](https://www.printables.com/model/1750909-logitech-mx-master-4-3d-scan) by Noah under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), so remove it before any commercial use. See [its credits](Daumenkino/Models/CREDITS.md).
+The code is under the [MIT license](LICENSE). The 3D model is not: it is based on [Logitech MX Master 4 3D Scan](https://www.printables.com/model/1750909-logitech-mx-master-4-3d-scan) by Noah under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), so remove it before any commercial use. See [its credits](Whisker/Models/CREDITS.md).
 
-[Solaar](https://github.com/pwr-Solaar/Solaar) and [MXMasterMac](https://github.com/stone5202/MXMasterMac) documented most of the protocol. Daumenkino is not made or endorsed by Logitech.
+[Solaar](https://github.com/pwr-Solaar/Solaar) and [MXMasterMac](https://github.com/stone5202/MXMasterMac) documented most of the protocol. Whisker is not made or endorsed by Logitech.

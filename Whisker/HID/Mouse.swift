@@ -266,7 +266,7 @@ final class Mouse: @MainActor Identifiable {
     @ObservationIgnored private var diverted: [UInt16: Bool] = [:]
     @ObservationIgnored private var isDiverting = false
 
-    /// Taken-over buttons report to Daumenkino and lose their own function.
+    /// Taken-over buttons report to Whisker and lose their own function.
     func takeOver(_ ids: Set<UInt16>) {
         guard wanted != ids else { return }
         wanted = ids

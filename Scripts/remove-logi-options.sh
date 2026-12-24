@@ -61,4 +61,4 @@ for path_ in "${system_paths[@]}" "${user_paths[@]}"; do [[ -e $path_ ]] && left
 if (( ${#left} )); then
   echo "Could not delete:"; printf '  %s\n' "${left[@]}"; exit 1
 fi
-echo "Done. Turn the mouse off and on once, then start Daumenkino."
+echo "Done. Turn the mouse off and on once, then start Whisker."

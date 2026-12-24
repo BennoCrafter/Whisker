@@ -17,7 +17,7 @@ struct MouseProfile: Codable, Equatable {
         return FileManager.default.fileExists(atPath: own.path) ? own : Bundle.main.url(forResource: model, withExtension: "usdz")
     }
 
-    static let userFolder = URL.applicationSupportDirectory.appending(path: "Daumenkino/Mice")
+    static let userFolder = URL.applicationSupportDirectory.appending(path: "Whisker/Mice")
 
     /// The user's own profiles come first, so they can replace built-in ones.
     static let all: [MouseProfile] = {

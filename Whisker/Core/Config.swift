@@ -62,7 +62,7 @@ struct Config: Codable, Equatable {
 struct ConfigStore {
     let url: URL
 
-    static let standard = ConfigStore(url: .applicationSupportDirectory.appending(path: "Daumenkino/config.json"))
+    static let standard = ConfigStore(url: .applicationSupportDirectory.appending(path: "Whisker/config.json"))
 
     func load() -> Config {
         guard let data = try? Data(contentsOf: url) else { return Config() }

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Menu bar apps have no Dock icon, and macOS often opens their windows behind other apps.
-/// While a window is open, Daumenkino acts as a regular app, so it comes to the front and can be found with Command-Tab.
+/// While a window is open, Whisker acts as a regular app, so it comes to the front and can be found with Command-Tab.
 @MainActor
 enum FrontWindow {
     private static var open: Set<String> = []
