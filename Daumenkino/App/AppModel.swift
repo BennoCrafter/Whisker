@@ -56,7 +56,23 @@ final class AppModel {
                 updateButtons()
             }
         }
-        hub.start()
+        Task {
+            for await _ in NSWorkspace.shared.notificationCenter.notifications(named: NSWorkspace.didWakeNotification).map({ _ in () }) {
+                hub.renewTakeover()
+            }
+        }
+        Task {
+            await quitOtherCopies()
+            hub.start()
+        }
+    }
+
+    /// Two copies would keep undoing each other's button takeover. The newest one stays.
+    private func quitOtherCopies() async {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: id).filter { $0 != .current }
+        for other in others { other.terminate() }
+        for _ in 0..<50 where others.contains(where: { !$0.isTerminated }) { try? await Task.sleep(for: .milliseconds(100)) }
     }
 
     func stop() async {

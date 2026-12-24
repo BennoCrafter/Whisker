@@ -42,7 +42,6 @@ struct OnboardingView: View {
         }
         .frame(width: 580, height: 480)
         .clipped()
-        .onAppear { NSApp.activate() }
         .onChange(of: model.ring.items) { hasOpenedRing = true }
     }
 
@@ -50,28 +49,28 @@ struct OnboardingView: View {
         switch step {
         case .welcome:
             OnboardingPage(
-                symbol: "circle.hexagongrid.fill", color: .purple, title: "Welcome to Daumenkino",
-                text: "Press the thumb panel on your mouse and a ring of actions opens around the cursor. You can also give the other buttons new jobs and change how the mouse scrolls, moves and vibrates."
+                symbol: nil, color: .clear, title: "Daumenkino",
+                text: "A ring of actions around your cursor, opened with your thumb."
             ) {
                 if OptionsPlus.isRunning {
-                    Label("Logi Options+ is running. Quit it first, because both apps use the same buttons.", systemImage: "exclamationmark.triangle.fill")
+                    Label("Quit Logi Options+ first", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
             }
         case .inputMonitoring:
             OnboardingPage(
                 symbol: "computermouse.fill", color: .blue, title: "Read your mouse",
-                text: "macOS calls this permission Input Monitoring, and it covers keyboards too. Daumenkino only opens Logitech mice and Bolt receivers. Nothing leaves your Mac."
-            ) { PermissionRow(permission: .inputMonitoring).onboardingCard() }
+                text: "This lets Daumenkino see your mouse buttons. It ignores keyboards, and nothing leaves your Mac."
+            ) { PermissionRow(permission: .inputMonitoring, showsReason: false) { FrontWindow.bringToFront("onboarding") }.onboardingCard() }
         case .accessibility:
             OnboardingPage(
                 symbol: "keyboard.fill", color: .indigo, title: "Press keys for you",
-                text: "Copy, media keys, Lock Screen and your own shortcuts work by pressing keys. macOS needs you to allow that under Accessibility. You can skip it, but those actions won't do anything."
-            ) { PermissionRow(permission: .accessibility).onboardingCard() }
+                text: "Actions like Copy and Lock Screen press keys for you."
+            ) { PermissionRow(permission: .accessibility, showsReason: false) { FrontWindow.bringToFront("onboarding") }.onboardingCard() }
         case .mouse:
             OnboardingPage(
                 symbol: "dot.radiowaves.left.and.right", color: .green, title: "Connect your mouse",
-                text: "Turn it on and connect it with Bluetooth or a Logi Bolt receiver. The MX Master 4 has been tested. Other Logitech mice show the buttons and settings they report."
+                text: "Use Bluetooth or a Logi Bolt receiver."
             ) {
                 Group {
                     if let mouse = model.hub.current {
@@ -80,7 +79,7 @@ struct OnboardingView: View {
                     } else if model.hub.isOpen {
                         HStack { ProgressView().controlSize(.small); Text("Looking for a mouse…") }
                     } else {
-                        Text("Input Monitoring is still off, so no mouse can be found.").foregroundStyle(.secondary)
+                        Text("Allow Input Monitoring first").foregroundStyle(.secondary)
                     }
                 }
                 .onboardingCard()
@@ -88,13 +87,13 @@ struct OnboardingView: View {
         case .panel:
             OnboardingPage(
                 symbol: "hand.tap.fill", color: .pink, title: "Try the ring",
-                text: "Hold the thumb panel, move to an item and let go. Or tap the panel and click. If you don't want any of it, press Escape."
+                text: "Hold the thumb panel, move to an item and let go."
             ) {
                 Group {
                     if hasOpenedRing {
                         Label("It works", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     } else if model.hub.current?.controls.contains(where: { $0.id == Control.hapticPanel }) == false {
-                        Text("Your mouse has no thumb panel. You can put the ring on another button in Settings.")
+                        Text("Your mouse has no thumb panel. Pick another button in Settings.")
                     } else {
                         Text("Waiting for the thumb panel…").foregroundStyle(.secondary)
                     }
@@ -104,7 +103,7 @@ struct OnboardingView: View {
         case .done:
             OnboardingPage(
                 symbol: "checkmark", color: .green, title: "You're set up",
-                text: "Daumenkino stays in the menu bar. Open its settings there to change buttons, the ring and everything else."
+                text: "You'll find Daumenkino in the menu bar."
             ) { LaunchAtLoginToggle().onboardingCard() }
         }
     }
@@ -122,7 +121,8 @@ struct OnboardingView: View {
 }
 
 private struct OnboardingPage<Extra: View>: View {
-    let symbol: String
+    /// Nil shows the app icon.
+    let symbol: String?
     let color: Color
     let title: String
     let text: String
@@ -130,12 +130,11 @@ private struct OnboardingPage<Extra: View>: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            Image(systemName: symbol)
-                .font(.system(size: 40, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 92, height: 92)
-                .background(color.gradient, in: .rect(cornerRadius: 24))
-                .shadow(color: color.opacity(0.4), radius: 18, y: 8)
+            if let symbol {
+                Image(systemName: symbol).font(.system(size: 56, weight: .medium)).foregroundStyle(color).frame(height: 92)
+            } else {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 128, height: 128)
+            }
             Text(title).font(.largeTitle.bold())
             Text(text).font(.title3).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             extra

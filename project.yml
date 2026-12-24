@@ -14,6 +14,9 @@ targets:
     sources:
       - path: Daumenkino
         excludes: [Models/CREDITS.md]
+      - path: Icon/AppIcon.icon
+        type: file
+        buildPhase: resources
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

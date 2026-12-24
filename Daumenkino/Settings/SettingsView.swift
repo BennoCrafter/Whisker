@@ -83,9 +83,11 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("settingsPage") private var page = SettingsPage.buttons
     @State private var search = ""
+    @State private var columns = NavigationSplitViewVisibility.all
+    @FocusState private var isSearching: Bool
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             List(selection: Binding($page)) {
                 ForEach(SettingsPage.sections, id: \.title) { section in
                     let pages = section.pages.filter { $0.matches(search) }
@@ -104,13 +106,27 @@ struct SettingsView: View {
                 }
             }
             .searchable(text: $search, placement: .sidebar, prompt: "Search settings")
+            .searchFocused($isSearching)
+            // Return opens the first match.
+            .onSubmit(of: .search) {
+                if let match = SettingsPage.sections.flatMap(\.pages).first(where: { $0.matches(search) }) { page = match }
+            }
             .navigationSplitViewColumnWidth(230)
         } detail: {
             detail.navigationTitle(page.title)
         }
         .frame(minWidth: 860, minHeight: 600)
+        .background {
+            Button("Search") {
+                columns = .all
+                isSearching = true
+            }
+            .keyboardShortcut("f")
+            .hidden()
+        }
         .task { await model.loadAppleShortcuts() }
         .task(id: page) { await model.hub.current?.refreshSettings() }
+        .onAppear { model.hub.renewTakeover() }
         .alert("Settings could not be saved", isPresented: .constant(model.saveError != nil)) {} message: {
             Text(model.saveError ?? "")
         }

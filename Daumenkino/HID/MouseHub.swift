@@ -93,6 +93,10 @@ final class MouseHub {
         for mouse in mice { await mouse.giveBackButtons() }
     }
 
+    func renewTakeover() {
+        for mouse in mice { Task { await mouse.renewTakeover() } }
+    }
+
     /// Looks again for mice that did not answer before.
     func retry() {
         Task { for channel in channels { await findMice(on: channel) } }

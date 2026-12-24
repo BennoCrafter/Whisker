@@ -191,6 +191,8 @@ enum Permission {
 
 struct PermissionRow: View {
     let permission: Permission
+    var showsReason = true
+    var onGranted: () -> Void = {}
     @State private var isGranted = false
     @Environment(AppModel.self) private var model
 
@@ -199,7 +201,7 @@ struct PermissionRow: View {
             Image(systemName: permission.symbol).font(.title2).frame(width: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(permission.title).fontWeight(.medium)
-                Text(permission.reason).font(.callout).foregroundStyle(.secondary)
+                if showsReason { Text(permission.reason).font(.callout).foregroundStyle(.secondary) }
             }
             Spacer()
             if isGranted {
@@ -210,8 +212,12 @@ struct PermissionRow: View {
         }
         // macOS does not announce permission changes.
         .task {
+            isGranted = permission.isGranted
             while !Task.isCancelled {
-                isGranted = permission.isGranted
+                if permission.isGranted != isGranted {
+                    isGranted.toggle()
+                    if isGranted { onGranted() }
+                }
                 try? await Task.sleep(for: .seconds(1))
             }
         }
@@ -249,7 +255,7 @@ struct GeneralPage: View {
             Section {
                 Button("Show Welcome Again") {
                     UserDefaults.standard.set(0, forKey: "onboardingStep")
-                    openWindow(id: "onboarding")
+                    FrontWindow.show("onboarding", openWindow)
                 }
                 Button("Reset All Settings…", role: .destructive) { isResetting = true }
             }

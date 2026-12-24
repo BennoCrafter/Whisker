@@ -107,12 +107,36 @@ private final class MouseScene {
         camera.camera.fieldOfViewInDegrees = 32
         camera.position = [0, 0, 2.1]
         root.addChild(camera)
-        for (position, intensity) in [(SIMD3<Float>(-1.5, 2.5, 2), Float(3500)), ([2.5, 1, 1.5], 1800), ([0, 1.5, -3], 2500)] {
-            let light = DirectionalLight()
-            light.light.intensity = intensity
-            light.look(at: .zero, from: position, relativeTo: nil)
+        if let image = Self.studio(), let environment = try? await EnvironmentResource(equirectangular: image) {
+            let light = Entity()
+            light.components.set(ImageBasedLightComponent(source: .single(environment), intensityExponent: 1.2))
             root.addChild(light)
+            root.components.set(ImageBasedLightReceiverComponent(imageBasedLight: light))
+            receiveLight(model, from: light)
         }
+    }
+
+    private func receiveLight(_ entity: Entity, from light: Entity) {
+        entity.components.set(ImageBasedLightReceiverComponent(imageBasedLight: light))
+        for child in entity.children { receiveLight(child, from: light) }
+    }
+
+    /// A photo studio as a panorama: grey walls and soft lamps. Directional lights leave black specks on this model.
+    private static func studio() -> CGImage? {
+        let width = 1024, height = 512
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return nil }
+        let space = CGColorSpaceCreateDeviceGray()
+        let walls = CGGradient(colorSpace: space, colorComponents: [0.25, 1, 0.42, 1, 0.75, 1], locations: [0, 0.5, 1], count: 3)!
+        context.drawLinearGradient(walls, start: .zero, end: CGPoint(x: 0, y: height), options: [])
+        let lamp = CGGradient(colorSpace: space, colorComponents: [1, 1, 1, 0.9, 1, 0], locations: [0, 0.55, 1], count: 3)!
+        for (x, y, radius) in [(300.0, 390.0, 110.0), (700, 360, 90), (512, 470, 120), (60, 330, 80), (964, 330, 80)] {
+            let center = CGPoint(x: x, y: y)
+            context.drawRadialGradient(lamp, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
+        }
+        return context.makeImage()
     }
 
     /// Finds the parts named after a control ID and makes everything clickable, so hidden parts stay hidden behind the body.

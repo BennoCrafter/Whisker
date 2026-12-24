@@ -273,6 +273,12 @@ final class Mouse: @MainActor Identifiable {
         Task { await syncDiversion() }
     }
 
+    /// Sends every takeover again, in case the mouse forgot it or another app changed it.
+    func renewTakeover() async {
+        diverted = [:]
+        await syncDiversion()
+    }
+
     /// Takeover would otherwise outlive the app.
     func giveBackButtons() async {
         wanted = []
@@ -284,15 +290,17 @@ final class Mouse: @MainActor Identifiable {
         guard isReady, !isDiverting else { return }
         isDiverting = true
         defer { isDiverting = false }
-        var failed: Set<UInt16> = []
+        var failures = 0
         while let control = controls.first(where: {
-            $0.isChangeable && !failed.contains($0.id) && wanted.contains($0.id) != diverted[$0.id]
+            $0.isChangeable && wanted.contains($0.id) != diverted[$0.id]
         }) {
             let divert = wanted.contains(control.id)
             // Bit 0 is the diversion, bit 1 says that bit 0 should be changed.
             if await call(.controls, 3, HIDPP.bytes(Int(control.id)) + [divert ? 0x03 : 0x02]) == nil {
-                failed.insert(control.id)
-                note("Could not take over \(control.name)")
+                // A mouse that is asleep misses requests, so try again for a while. Waking up starts over.
+                failures += 1
+                guard failures < 10 else { return note("Could not take over \(control.name)") }
+                try? await Task.sleep(for: .milliseconds(300))
             } else {
                 diverted[control.id] = divert
                 if !divert { set(control.id, down: false) }
@@ -313,8 +321,7 @@ final class Mouse: @MainActor Identifiable {
             // The mouse forgets everything after sleeping or switching computers.
             note("Mouse woke up")
             Task {
-                diverted = [:]
-                await syncDiversion()
+                await renewTakeover()
                 await refreshSettings()
                 settings = settings.applying(savedSettings(self))
                 await writeSettings()
