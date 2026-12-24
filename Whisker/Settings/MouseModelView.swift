@@ -16,6 +16,7 @@ struct MouseModelView: View {
     @State private var zoom = 1.0
     @GestureState private var drag = CGSize.zero
     @GestureState private var pinch = 1.0
+    @State private var aspect = 1.0
 
     var body: some View {
         RealityView { content in
@@ -28,10 +29,12 @@ struct MouseModelView: View {
             scene.rotate(
                 yaw: yaw + drag.width * 0.01,
                 pitch: Self.limit(pitch + drag.height * 0.01),
-                zoom: min(max(zoom * pinch, 0.6), 2.2)
+                zoom: min(max(zoom * pinch, 0.6), 2.2) * min(1, aspect)
             )
             scene.show(selection: selection, hovered: hovered, held: held)
         }
+        // The camera fits the height, so a narrow view needs a smaller mouse.
+        .onGeometryChange(for: Double.self) { $0.size.width / max($0.size.height, 1) } action: { aspect = $0 }
         .gesture(
             DragGesture(minimumDistance: 4)
                 .updating($drag) { value, state, _ in state = value.translation }
@@ -171,16 +174,22 @@ private final class MouseScene {
     }
 
     func show(selection: UInt16?, hovered: UInt16?, held: Set<UInt16>) {
-        guard shown != (selection, hovered, held) || materials.isEmpty == false && shown.selection == nil else { return }
+        guard shown != (selection, hovered, held) else { return }
         shown = (selection, hovered, held)
         for (id, entities) in parts {
-            let glow: (color: NSColor, intensity: Float)? =
-                held.contains(id) ? (.systemGreen, 1.2) : id == selection ? (.controlAccentColor, 0.9) : id == hovered ? (.controlAccentColor, 0.35) : nil
+            let glow: (color: NSColor, intensity: Float) =
+                held.contains(id) ? (.systemGreen, 1.2) : id == selection ? (.controlAccentColor, 0.9) : id == hovered ? (.controlAccentColor, 0.35) : (.black, 0)
             for entity in entities {
                 guard let original = materials[ObjectIdentifier(entity)] else { continue }
                 entity.model?.materials = original.map { material in
-                    guard let glow else { return material }
-                    var lit = material as? PhysicallyBasedMaterial ?? PhysicallyBasedMaterial()
+                    // Always rebuilt: RealityKit keeps the glow when the original material is put back.
+                    var lit = PhysicallyBasedMaterial()
+                    if let material = material as? PhysicallyBasedMaterial {
+                        lit.baseColor = material.baseColor
+                        lit.roughness = material.roughness
+                        lit.metallic = material.metallic
+                        lit.normal = material.normal
+                    }
                     lit.emissiveColor = .init(color: glow.color)
                     lit.emissiveIntensity = glow.intensity
                     return lit
