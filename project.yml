@@ -1,0 +1,37 @@
+name: Daumenkino
+options:
+  bundleIdPrefix: com.benno
+  deploymentTarget:
+    macOS: "26.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: FL9Y5AAB4D
+    SWIFT_VERSION: "6.0"
+targets:
+  Daumenkino:
+    type: application
+    platform: macOS
+    sources: [Daumenkino]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES
+        ENABLE_HARDENED_RUNTIME: YES
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+  DaumenkinoTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [DaumenkinoTests]
+    dependencies:
+      - target: Daumenkino
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Daumenkino:
+    build:
+      targets:
+        Daumenkino: all
+    test:
+      targets: [DaumenkinoTests]
