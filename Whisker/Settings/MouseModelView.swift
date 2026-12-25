@@ -89,7 +89,9 @@ struct MouseModelView: View {
         guard isPointerInside, event.scrollingDeltaY != 0, event.window?.parent == nil else { return event }
         // Turning the wheel up zooms in, with and without natural scrolling.
         let up = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
-        zoom = min(max(zoom * exp(up * (event.hasPreciseScrollingDeltas ? 0.004 : 0.04)), 0.6), 2.2)
+        // macOS reports up to 13 lines for one step of a fast wheel, so a single event may change only a little.
+        let step = min(max(up * (event.hasPreciseScrollingDeltas ? 0.004 : 0.04), -0.04), 0.04)
+        zoom = min(max(zoom * exp(step), 0.6), 2.2)
         return nil
     }
 
