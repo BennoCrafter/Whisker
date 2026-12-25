@@ -29,7 +29,7 @@ Set your own team in `project.yml`. macOS ties permissions to the signature, so 
 
 ## Add a mouse
 
-A mouse without a profile already works. A profile adds its proper name and a 3D model. Put a JSON file in `Whisker/Mice`, or in `~/Library/Application Support/Whisker/Mice` to try it without building:
+Every Logitech mouse with HID++ 2.0 works, with or without a profile. `logitech-mice.json` lists more mice, but only the MX Master 4 has a 3D model. A profile adds its proper name and a 3D model. Put a JSON file in `Whisker/Mice`, or in `~/Library/Application Support/Whisker/Mice` to try it without building:
 
 ```json
 {
@@ -39,7 +39,7 @@ A mouse without a profile already works. A profile adds its proper name and a 3D
 }
 ```
 
-`products` are the USB product IDs, and `model` is the name of a USDZ file next to it. In the model, name each clickable part `control_` and its control ID, such as `control_00C3`. The Test page shows the control IDs of your mouse. New button names go in `Control.swift`.
+`products` are the USB product IDs, and the optional `model` is the name of a USDZ file next to it. In the model, name each clickable part `control_` and its control ID, such as `control_00C3`. The Test page shows the control IDs of your mouse. New button names go in `Control.swift`.
 
 ## Write an extension
 

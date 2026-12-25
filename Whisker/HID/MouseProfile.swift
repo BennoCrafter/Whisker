@@ -23,8 +23,11 @@ struct MouseProfile: Codable, Equatable {
     static let all: [MouseProfile] = {
         let own = (try? FileManager.default.contentsOfDirectory(at: userFolder, includingPropertiesForKeys: nil)) ?? []
         let builtIn = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
-        return (own.filter { $0.pathExtension == "json" } + builtIn).compactMap { url in
-            try? JSONDecoder().decode(MouseProfile.self, from: Data(contentsOf: url))
+        return (own.filter { $0.pathExtension == "json" } + builtIn).flatMap { url -> [MouseProfile] in
+            guard let data = try? Data(contentsOf: url) else { return [] }
+            let decoder = JSONDecoder()
+            // A file holds one mouse or a list.
+            return (try? decoder.decode([MouseProfile].self, from: data)) ?? (try? [decoder.decode(MouseProfile.self, from: data)]) ?? []
         }
     }()
 }

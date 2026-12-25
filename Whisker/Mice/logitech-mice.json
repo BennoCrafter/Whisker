@@ -1,0 +1,20 @@
+[
+  {"name": "MX Master 3S", "products": ["B034"]},
+  {"name": "MX Master 3S for Business", "products": ["B035"]},
+  {"name": "MX Master 3", "products": ["B023", "4082"]},
+  {"name": "MX Master 2S", "products": ["B019", "4069"]},
+  {"name": "MX Master", "products": ["B012", "B017", "B01E", "4041", "4060", "4071"]},
+  {"name": "MX Anywhere 3S", "products": ["B037"]},
+  {"name": "MX Anywhere 3", "products": ["B025", "4090"]},
+  {"name": "MX Anywhere 3 for Business", "products": ["B02D"]},
+  {"name": "MX Anywhere 2S", "products": ["B01A", "406A"]},
+  {"name": "MX Anywhere 2", "products": ["B013", "B018", "B01F", "404A", "4072", "4063"]},
+  {"name": "MX Vertical", "products": ["B020", "407B", "C08A"]},
+  {"name": "MX Ergo", "products": ["B01D", "406F"]},
+  {"name": "M720 Triathlon", "products": ["B015", "405E"]},
+  {"name": "M585/M590", "products": ["B01B", "406B"]},
+  {"name": "M705 Marathon", "products": ["406D"]},
+  {"name": "M545", "products": ["4052"]},
+  {"name": "M500s", "products": ["C093"]},
+  {"name": "M325", "products": ["400A"]}
+]
