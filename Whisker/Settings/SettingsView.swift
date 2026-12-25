@@ -153,11 +153,7 @@ private struct PageIcon: View {
     let page: SettingsPage
 
     var body: some View {
-        Image(systemName: page.symbol)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: 24, height: 24)
-            .background(page.color.gradient, in: .rect(cornerRadius: 6))
+        IconTile(symbol: page.symbol, color: page.color)
     }
 }
 

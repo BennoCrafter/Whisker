@@ -51,6 +51,12 @@ struct KeyCombo: Codable, Hashable {
 
     static let allowedFlags: NSEvent.ModifierFlags = [.command, .option, .control, .shift, .function]
 
+    init(keyCode: UInt16, flags: UInt64, label: String) {
+        self.keyCode = keyCode
+        self.flags = flags
+        self.label = label
+    }
+
     init(event: NSEvent) {
         let modifiers = event.modifierFlags.intersection(Self.allowedFlags)
         keyCode = event.keyCode

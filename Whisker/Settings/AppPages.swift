@@ -22,12 +22,22 @@ struct ProfilesPage: View {
                         Button("Remove", systemImage: "trash", role: .destructive) { remove(profile) }.labelStyle(.iconOnly)
                     }
                 }
-                Menu("Add App", systemImage: "plus") {
-                    ForEach(runningApps, id: \.bundleID) { app in Button(app.name) { add(app.bundleID, app.name) } }
-                    Divider()
-                    Button("Other…") { isChoosingApp = true }
+                Dropdown(title: "Add App") {
+                    IconTile(symbol: "plus", color: .orange)
+                } content: {
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(runningApps, id: \.bundleID) { app in
+                                DropdownRow(title: app.name) { add(app.bundleID, app.name) } icon: { AppIcon(bundleID: app.bundleID, size: 24) }
+                            }
+                            Divider().padding(.vertical, 4)
+                            DropdownRow(title: "Other…") { isChoosingApp = true } icon: { IconTile(symbol: "folder.fill", color: .blue) }
+                        }
+                        .padding(8)
+                    }
+                    .frame(width: 260)
+                    .frame(maxHeight: 400)
                 }
-                .fixedSize()
             } footer: {
                 Text("While one of these apps is in front, its changes apply. Everything you don't change stays the same as in all other apps.")
                     .foregroundStyle(.secondary)
@@ -71,18 +81,6 @@ struct ProfilesPage: View {
     private func remove(_ profile: AppProfile) {
         if model.editedApp == profile.bundleID { model.editedApp = nil }
         model.config.profiles.removeAll { $0.bundleID == profile.bundleID }
-    }
-}
-
-private struct AppIcon: View {
-    let bundleID: String
-
-    var body: some View {
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 32, height: 32)
-        } else {
-            Image(systemName: "questionmark.app.dashed").font(.title).frame(width: 32)
-        }
     }
 }
 
