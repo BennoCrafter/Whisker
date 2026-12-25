@@ -17,7 +17,6 @@ struct MouseModelView: View {
     @State private var zoom = 1.0
     @GestureState private var drag = CGSize.zero
     @GestureState private var pinch = 1.0
-    @State private var aspect = 1.0
     @State private var isPointerInside = false
     @State private var scrollMonitor: Any?
 
@@ -32,14 +31,14 @@ struct MouseModelView: View {
             scene.rotate(
                 yaw: yaw + drag.width * 0.01,
                 pitch: Self.limit(pitch + drag.height * 0.01),
-                zoom: min(max(zoom * pinch, 0.6), 2.2) * min(1, aspect)
+                zoom: min(max(zoom * pinch, 0.6), 2.2)
             )
             scene.show(selection: selection, hovered: hovered, held: held, turning: turning)
         } placeholder: {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        // The camera fits the height, so a narrow view needs a smaller mouse.
-        .onGeometryChange(for: Double.self) { $0.size.width / max($0.size.height, 1) } action: { aspect = $0 }
+        // The camera fits the height, so a narrow view needs a smaller mouse. Set directly, as `update` does not run after loading.
+        .onGeometryChange(for: Double.self) { $0.size.width / max($0.size.height, 1) } action: { scene.fit = min(1, $0) }
         .gesture(
             DragGesture(minimumDistance: 4)
                 .updating($drag) { value, state, _ in state = value.translation }
@@ -119,7 +118,12 @@ private final class MouseScene {
     let root = Entity()
     var content: RealityViewCameraContent?
 
+    var fit = 1.0 {
+        didSet { scale() }
+    }
+
     private let pivot = Entity()
+    private var zoom = 1.0
     private var parts: [UInt16: [ModelEntity]] = [:]
     private var materials: [ObjectIdentifier: [any RealityKit.Material]] = [:]
     private var shown: (selection: UInt16?, hovered: UInt16?, held: Set<UInt16>, turning: Set<Mouse.Wheel>) = (nil, nil, [], [])
@@ -187,8 +191,11 @@ private final class MouseScene {
 
     func rotate(yaw: Double, pitch: Double, zoom: Double) {
         pivot.orientation = simd_quatf(angle: Float(pitch), axis: [1, 0, 0]) * simd_quatf(angle: Float(yaw), axis: [0, 1, 0])
-        pivot.scale = SIMD3(repeating: Float(zoom))
+        self.zoom = zoom
+        scale()
     }
+
+    private func scale() { pivot.scale = SIMD3(repeating: Float(zoom * fit)) }
 
     func control(at point: CGPoint) -> UInt16? {
         guard let hit = content?.hitTest(point: point, in: .local, query: .nearest).first else { return nil }
