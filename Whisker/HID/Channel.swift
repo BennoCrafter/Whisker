@@ -21,7 +21,7 @@ final class Channel {
     private var lastRequest: Task<[UInt8]?, Never>?
     private var isClosed = false
     /// Sending over Bluetooth blocks, so it stays off the main thread.
-    private let sendQueue = DispatchQueue(label: "com.benno.Whisker.send", qos: .userInteractive)
+    private let sendQueue = DispatchQueue(label: "de.bennowo.whisker.send", qos: .userInteractive)
 
     init(device: IOHIDDevice, isReceiver: Bool) {
         self.device = device
