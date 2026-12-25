@@ -15,13 +15,13 @@ struct RingPage: View {
                     .scaleEffect(scale)
                     .frame(width: space.size.width, height: space.size.height)
             }
-            .background(.quaternary.opacity(0.3))
             Form {
                 if model.editedApp != nil { ownRingSection }
                 if let selection, items.indices.contains(selection.item) { itemSections(selection) }
                 layoutSection
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
             .frame(width: 350)
         }
         .toolbar {

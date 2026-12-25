@@ -114,6 +114,11 @@ struct SettingsView: View {
             .navigationSplitViewColumnWidth(230)
         } detail: {
             detail.navigationTitle(page.title)
+                // The standard header turns grey above only the part that scrolls, so this covers it in the page's colour.
+                .overlay(alignment: .top) {
+                    Color.clear.frame(height: 0).background(Color(nsColor: .windowBackgroundColor), ignoresSafeAreaEdges: .top)
+                }
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }
         .frame(minWidth: 860, minHeight: 600)
         .background {

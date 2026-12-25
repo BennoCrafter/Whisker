@@ -263,7 +263,7 @@ struct ScopePicker: View {
 
     var body: some View {
         if !model.config.profiles.isEmpty {
-            Dropdown(title: model.config.profile(for: model.editedApp)?.name ?? "All Apps") {
+            Dropdown(title: model.config.profile(for: model.editedApp)?.name ?? "All Apps", hasBackground: false) {
                 icon(model.editedApp)
             } content: {
                 VStack(spacing: 0) {

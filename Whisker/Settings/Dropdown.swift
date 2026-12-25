@@ -31,6 +31,8 @@ struct AppIcon: View {
 /// A button that shows the current choice and opens a list in a popover.
 struct Dropdown<Icon: View, Content: View>: View {
     let title: String
+    /// Toolbars already draw a background.
+    var hasBackground = true
     @ViewBuilder let icon: Icon
     @ViewBuilder let content: Content
     @State private var isOpen = false
@@ -43,7 +45,7 @@ struct Dropdown<Icon: View, Content: View>: View {
                 Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
             }
             .padding(.leading, 5).padding(.trailing, 9).padding(.vertical, 5)
-            .background(.quaternary.opacity(0.7), in: .rect(cornerRadius: 10))
+            .background(.quaternary.opacity(hasBackground ? 0.7 : 0), in: .rect(cornerRadius: 10))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
