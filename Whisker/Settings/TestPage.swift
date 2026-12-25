@@ -48,8 +48,9 @@ struct TestPage: View {
             }
             .padding(20)
         }
-        .onAppear { model.isTesting = true }
-        .onDisappear { model.isTesting = false }
+        .showsPressesOnly()
+        // The Buttons page has no such switch, so it must not stay on there.
+        .onDisappear { model.runsActionsInTest = false }
     }
 }
 

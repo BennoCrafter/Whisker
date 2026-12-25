@@ -8,8 +8,11 @@ struct ButtonsPage: View {
     var body: some View {
         HStack(spacing: 0) {
             if let url = mouse.profile?.modelURL {
-                MouseModelView(url: url, controls: mouse.controls, selection: selection, held: mouse.held) { selection = $0 }
+                MouseModelView(
+                    url: url, controls: mouse.controls, selection: selection, held: mouse.held, thumbWheelPosition: mouse.thumbWheelPosition
+                ) { selection = $0 }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .showsPressesOnly()
             }
             List(selection: $selection) {
                 ForEach(mouse.controls) { control in

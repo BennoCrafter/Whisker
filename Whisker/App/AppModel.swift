@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import ServiceManagement
+import SwiftUI
 
 @MainActor @Observable
 final class AppModel {
@@ -22,10 +23,12 @@ final class AppModel {
     /// The app whose setup is being edited in settings. Nil is the default setup.
     var editedApp: String?
 
-    /// While the Test page is open, every button is taken over and only shown.
-    var isTesting = false {
+    /// Open pages that only show button presses. A count, because the next page can appear before the last one is gone.
+    var testPages = 0 {
         didSet { updateButtons() }
     }
+    /// Every button is taken over and only shown. In other apps the buttons keep working, even if settings stay open.
+    private var isTesting: Bool { testPages > 0 && frontApp == Bundle.main.bundleIdentifier }
     var runsActionsInTest = false
 
     @ObservationIgnored private let store: ConfigStore
@@ -254,6 +257,19 @@ final class AppModel {
             saveError = error.localizedDescription
         }
     }
+}
+
+private struct ShowsPressesOnly: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.onAppear { model.testPages += 1 }.onDisappear { model.testPages -= 1 }
+    }
+}
+
+extension View {
+    /// Turns button actions off while this view is open and Whisker is in front.
+    func showsPressesOnly() -> some View { modifier(ShowsPressesOnly()) }
 }
 
 /// Needed for the actions that press keys or click.
