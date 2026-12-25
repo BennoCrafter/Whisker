@@ -29,6 +29,8 @@ final class Mouse: @MainActor Identifiable {
     private(set) var dpiValues: [Int] = []
     private(set) var forceRange: ClosedRange<Int>?
     private(set) var waveforms: [Waveform] = []
+    /// How many units the thumb wheel reports per turn. Nil means that there is no thumb wheel.
+    private(set) var thumbWheelResolution: Int?
     private(set) var computers: [PairedComputer] = []
     private(set) var features: [UInt16] = []
 
@@ -36,6 +38,8 @@ final class Mouse: @MainActor Identifiable {
     @ObservationIgnored let channel: Channel
     @ObservationIgnored let index: UInt8
     @ObservationIgnored var onButton: (UInt16, Bool) -> Void = { _, _ in }
+    /// Parts of a full turn, positive to the right.
+    @ObservationIgnored var onThumbWheel: (Double) -> Void = { _ in }
     @ObservationIgnored var savedSettings: (Mouse) -> MouseSettings = { _ in MouseSettings() }
 
     @ObservationIgnored private var indexes: [HIDPP.Feature: UInt8] = [:]
@@ -129,6 +133,10 @@ final class Mouse: @MainActor Identifiable {
         if let reply = await call(.haptic, 0) {
             let mask = UInt32(HIDPP.word(reply, 4)) << 16 | UInt32(HIDPP.word(reply, 6))
             waveforms = Waveform.all.filter { mask & (1 << $0.id) != 0 }
+        }
+        if let info = await call(.thumbWheel, 0), HIDPP.word(info, 2) > 0 {
+            thumbWheelResolution = Int(HIDPP.word(info, 2))
+            thumbWheelSign = info[4] == 0 ? -1 : 1
         }
         if let info = await call(.force, 1, [0]), info[1] & 1 != 0 {
             let high = Int(HIDPP.word(info, 4)), low = Int(HIDPP.word(info, 6))
@@ -236,7 +244,7 @@ final class Mouse: @MainActor Identifiable {
             await send(.wheel, 2, [(fine ? 0x02 : 0) | (inverted ? 0x04 : 0)])
         }
         if let inverted = new.isThumbWheelInverted, inverted != written.isThumbWheelInverted {
-            await send(.thumbWheel, 2, [0, inverted ? 1 : 0])
+            await send(.thumbWheel, 2, [divertedThumbWheel == true ? 1 : 0, inverted ? 1 : 0])
         }
         if let level = new.hapticLevel, level != written.hapticLevel {
             await send(.haptic, 2, level == 0 ? [0, 50] : [1, UInt8(clamping: level)])
@@ -270,23 +278,29 @@ final class Mouse: @MainActor Identifiable {
     /// What the mouse was last told. A missing entry is unknown, as another app or a crash may have left buttons taken over.
     @ObservationIgnored private var diverted: [UInt16: Bool] = [:]
     @ObservationIgnored private var isDiverting = false
+    @ObservationIgnored private var wantsThumbWheel = false
+    @ObservationIgnored private var divertedThumbWheel: Bool?
+    @ObservationIgnored private var thumbWheelSign = 1
 
-    /// Taken-over buttons report to Whisker and lose their own function.
-    func takeOver(_ ids: Set<UInt16>) {
-        guard wanted != ids else { return }
+    /// Taken-over buttons and wheels report to Whisker and lose their own function.
+    func takeOver(_ ids: Set<UInt16>, thumbWheel: Bool) {
+        guard wanted != ids || wantsThumbWheel != thumbWheel else { return }
         wanted = ids
+        wantsThumbWheel = thumbWheel
         Task { await syncDiversion() }
     }
 
     /// Sends every takeover again, in case the mouse forgot it or another app changed it.
     func renewTakeover() async {
         diverted = [:]
+        divertedThumbWheel = nil
         await syncDiversion()
     }
 
     /// Takeover would otherwise outlive the app.
     func giveBackButtons() async {
         wanted = []
+        wantsThumbWheel = false
         while isDiverting { try? await Task.sleep(for: .milliseconds(20)) }
         await syncDiversion()
     }
@@ -296,19 +310,30 @@ final class Mouse: @MainActor Identifiable {
         isDiverting = true
         defer { isDiverting = false }
         var failures = 0
-        while let control = controls.first(where: {
-            $0.isChangeable && wanted.contains($0.id) != diverted[$0.id]
-        }) {
-            let divert = wanted.contains(control.id)
-            // Bit 0 is the diversion, bit 1 says that bit 0 should be changed.
-            if await call(.controls, 3, HIDPP.bytes(Int(control.id)) + [divert ? 0x03 : 0x02]) == nil {
+        while true {
+            let name: String, succeeded: Bool
+            if let control = controls.first(where: { $0.isChangeable && wanted.contains($0.id) != diverted[$0.id] }) {
+                let divert = wanted.contains(control.id)
+                name = control.name
+                // Bit 0 is the diversion, bit 1 says that bit 0 should be changed.
+                succeeded = await call(.controls, 3, HIDPP.bytes(Int(control.id)) + [divert ? 0x03 : 0x02]) != nil
+                if succeeded {
+                    diverted[control.id] = divert
+                    if !divert { set(control.id, down: false) }
+                }
+            } else if thumbWheelResolution != nil, wantsThumbWheel != divertedThumbWheel {
+                let divert = wantsThumbWheel
+                name = "Thumb wheel"
+                succeeded = await call(.thumbWheel, 2, [divert ? 1 : 0, settings.isThumbWheelInverted == true ? 1 : 0]) != nil
+                if succeeded { divertedThumbWheel = divert }
+            } else {
+                return
+            }
+            if !succeeded {
                 // A mouse that is asleep misses requests, so try again for a while. Waking up starts over.
                 failures += 1
-                guard failures < 10 else { return note("Could not take over \(control.name)") }
+                guard failures < 10 else { return note("Could not take over \(name)") }
                 try? await Task.sleep(for: .milliseconds(300))
-            } else {
-                diverted[control.id] = divert
-                if !divert { set(control.id, down: false) }
             }
         }
     }
@@ -320,6 +345,10 @@ final class Mouse: @MainActor Identifiable {
         if feature == indexes[.controls] {
             let now = HIDPP.heldControls(parameters)
             for (id, isDiverted) in diverted where isDiverted { set(id, down: now.contains(id)) }
+        } else if feature == indexes[.thumbWheel], let thumbWheelResolution {
+            let units = Int(Int16(bitPattern: HIDPP.word(parameters, 0))) * thumbWheelSign
+            turned(.thumb, by: units)
+            if units != 0 { onThumbWheel(Double(units) / Double(thumbWheelResolution)) }
         } else if feature == indexes[.battery] {
             updateBattery(parameters)
         } else if feature == indexes[.wirelessStatus] {

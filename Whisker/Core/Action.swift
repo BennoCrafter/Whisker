@@ -14,6 +14,38 @@ enum Action: Codable, Hashable {
     case text(String)
     case mouse(MouseCommand)
     case plugin(extensionID: String, actionID: String)
+
+    /// Whether turning a wheel further runs the action again. Others run once per turn, as nobody wants to lock the screen five times.
+    var repeatsOnWheel: Bool {
+        switch self {
+        case .shortcut, .mouse(.dpiUp), .mouse(.dpiDown): true
+        case .system(let action):
+            [.volumeUp, .volumeDown, .brightnessUp, .brightnessDown, .undo, .redo, .previousTab, .nextTab, .zoomIn, .zoomOut].contains(action)
+        default: false
+        }
+    }
+}
+
+/// Turns the movement of a wheel into steps.
+struct WheelSteps {
+    private var rest = 0.0
+    private var last = Date.distantPast
+    private var isRight = false
+    /// True until `finishFirst`, and again after the wheel rested or changed direction.
+    private(set) var isFirst = true
+
+    /// Returns whole steps, negative to the left.
+    mutating func add(_ turn: Double, perTurn: Double, at date: Date = .now) -> Int {
+        if date.timeIntervalSince(last) > 0.3 || isRight != (turn > 0) { self = WheelSteps() }
+        last = date
+        isRight = turn > 0
+        rest += turn * perTurn
+        let steps = Int(rest)
+        rest -= Double(steps)
+        return steps
+    }
+
+    mutating func finishFirst() { isFirst = false }
 }
 
 enum MouseCommand: String, Codable, CaseIterable, Identifiable {

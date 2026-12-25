@@ -97,6 +97,27 @@ private func report(_ bytes: [UInt8], length: Int = 20) -> [UInt8] { bytes + Arr
 
 @Test func builtInMouseProfileLoads() {
     #expect(MouseProfile.all.contains { $0.productIDs.contains(0xB042) })
+    #expect(MouseProfile.all.first { $0.productIDs.contains(0xB034) }?.name == "MX Master 3S")
+    let ids = MouseProfile.all.flatMap(\.productIDs)
+    #expect(Set(ids).count == ids.count)
+}
+
+@Test func wheelMovementBecomesSteps() {
+    var wheel = WheelSteps()
+    let start = Date.now
+    #expect(wheel.add(0.05, perTurn: 12, at: start) == 0)
+    #expect(wheel.add(0.05, perTurn: 12, at: start + 0.1) == 1)
+    wheel.finishFirst()
+    #expect(wheel.add(0.25, perTurn: 12, at: start + 0.2) == 3)
+    #expect(!wheel.isFirst)
+    #expect(wheel.add(-0.05, perTurn: 12, at: start + 0.3) == 0)
+    #expect(wheel.isFirst)
+    // Resting drops what was left.
+    #expect(wheel.add(-0.05, perTurn: 12, at: start + 1) == 0)
+    #expect(wheel.add(-0.2, perTurn: 5, at: start + 2) == -1)
+    wheel.finishFirst()
+    _ = wheel.add(0.01, perTurn: 5, at: start + 2.1)
+    #expect(wheel.isFirst)
 }
 
 @Test func ringPicksByDirection() {

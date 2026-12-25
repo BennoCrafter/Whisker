@@ -35,6 +35,7 @@ final class AppModel {
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     /// The button that opened the ring, so that only its release picks an item.
     @ObservationIgnored private var ringButton: UInt16?
+    @ObservationIgnored private var wheelSteps = WheelSteps()
 
     init(store: ConfigStore = .standard) {
         self.store = store
@@ -49,6 +50,7 @@ final class AppModel {
         hub.onChange = { [unowned self] in updateButtons() }
         hub.configure = { [unowned self] mouse in
             mouse.savedSettings = { [unowned self] in config.mice[$0.id] ?? MouseSettings() }
+            mouse.onThumbWheel = { [unowned self, unowned mouse] in thumbWheel($0, on: mouse) }
             mouse.onButton = { [unowned self, unowned mouse] in button($0, isDown: $1, on: mouse) }
         }
         frontApp = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
@@ -91,7 +93,11 @@ final class AppModel {
             mouse.showsInput = isTesting
             if testPages == 0 { mouse.clearLog() }
             let changeable = mouse.controls.filter(\.isChangeable).map(\.id)
-            mouse.takeOver(Set(changeable.filter { isTesting || config.action(for: $0, in: frontApp) != .standard }))
+            let wheelActions = [Control.thumbWheelLeft, Control.thumbWheelRight].map { config.action(for: $0, in: frontApp) }
+            mouse.takeOver(
+                Set(changeable.filter { isTesting || config.action(for: $0, in: frontApp) != .standard }),
+                thumbWheel: !isTesting && wheelActions.contains { $0 != .standard }
+            )
         }
     }
 
@@ -107,6 +113,21 @@ final class AppModel {
         let action = config.action(for: id, in: frontApp)
         if action == .ring { ringButton = id }
         perform(action, on: mouse)
+    }
+
+    private func thumbWheel(_ turn: Double, on mouse: Mouse) {
+        let action = config.action(for: turn > 0 ? Control.thumbWheelRight : Control.thumbWheelLeft, in: frontApp)
+        // The mouse stops scrolling in both directions, even if only one has an action.
+        let steps = wheelSteps.add(turn, perTurn: action == .standard ? 20 : 12)
+        guard steps != 0 else { return }
+        if action == .standard {
+            Synthetic.scrollSideways(steps)
+        } else if action.repeatsOnWheel {
+            for _ in 0..<abs(steps) { perform(action, on: mouse) }
+        } else if wheelSteps.isFirst {
+            wheelSteps.finishFirst()
+            perform(action, on: mouse)
+        }
     }
 
     // MARK: Actions

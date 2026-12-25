@@ -18,6 +18,8 @@ struct MouseModelView: View {
     @GestureState private var drag = CGSize.zero
     @GestureState private var pinch = 1.0
     @State private var aspect = 1.0
+    @State private var isPointerInside = false
+    @State private var scrollMonitor: Any?
 
     var body: some View {
         RealityView { content in
@@ -55,8 +57,17 @@ struct MouseModelView: View {
             SpatialTapGesture().onEnded { if let id = scene.control(at: $0.location) { onSelect(id) } }
         )
         .onContinuousHover { phase in
-            if case .active(let point) = phase { hovered = scene.control(at: point) } else { hovered = nil }
+            if case .active(let point) = phase {
+                hovered = scene.control(at: point)
+                isPointerInside = true
+            } else {
+                hovered = nil
+                isPointerInside = false
+            }
         }
+        // SwiftUI has no scroll gesture.
+        .onAppear { scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: scrolled) }
+        .onDisappear { if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) } }
         .onChange(of: selection) { _, id in turn(to: id) }
         .overlay(alignment: .bottom) {
             Text(caption).font(.callout).padding(.horizontal, 12).padding(.vertical, 6).glassEffect().padding(12)
@@ -68,8 +79,18 @@ struct MouseModelView: View {
     private var caption: String {
         if turning.contains(.thumb) { return "Thumb wheel" }
         if turning.contains(.main) { return "Scroll wheel" }
+        if hovered == Control.thumbWheelRight && held.isEmpty { return "Thumb wheel" }
         let pressed = controls.first { held.contains($0.id) }
-        return (pressed ?? controls.first { $0.id == hovered })?.name ?? "Click a button to change it. Actions are off on this page."
+        return (pressed ?? controls.first { $0.id == hovered })?.name ?? "Click a button to change it, scroll to zoom. Actions are off here."
+    }
+
+    private func scrolled(_ event: NSEvent) -> NSEvent? {
+        // An open dropdown is a child window and scrolls its own list.
+        guard isPointerInside, event.scrollingDeltaY != 0, event.window?.parent == nil else { return event }
+        // Turning the wheel up zooms in, with and without natural scrolling.
+        let up = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
+        zoom = min(max(zoom * exp(up * (event.hasPreciseScrollingDeltas ? 0.004 : 0.04)), 0.6), 2.2)
+        return nil
     }
 
     private static func limit(_ pitch: Double) -> Double { min(max(pitch, -1.4), 1.5) }
@@ -98,7 +119,6 @@ private final class MouseScene {
 
     private let pivot = Entity()
     private var parts: [UInt16: [ModelEntity]] = [:]
-    private var thumbWheel: ModelEntity?
     private var materials: [ObjectIdentifier: [any RealityKit.Material]] = [:]
     private var shown: (selection: UInt16?, hovered: UInt16?, held: Set<UInt16>, turning: Set<Mouse.Wheel>) = (nil, nil, [], [])
 
@@ -152,11 +172,10 @@ private final class MouseScene {
     /// Finds the parts named after a control ID and makes everything clickable, so hidden parts stay hidden behind the body.
     private func collect(_ entity: Entity, control: UInt16?) async {
         let name = entity.name
-        let control = name.hasPrefix("control_") ? UInt16(name.dropFirst(8).prefix(4), radix: 16) ?? control : control
+        let control = name == "thumbWheel" ? Control.thumbWheelRight : name.hasPrefix("control_") ? UInt16(name.dropFirst(8).prefix(4), radix: 16) ?? control : control
         if let part = entity as? ModelEntity, let mesh = part.model?.mesh {
             materials[ObjectIdentifier(part)] = part.model?.materials
             if let control { parts[control, default: []].append(part) }
-            if name == "thumbWheel" { thumbWheel = part }
             if let shape = try? await ShapeResource.generateStaticMesh(from: mesh) {
                 part.collision = CollisionComponent(shapes: [shape])
             }
@@ -185,8 +204,7 @@ private final class MouseScene {
         guard shown != (selection, hovered, held, turning) else { return }
         shown = (selection, hovered, held, turning)
         // The scroll wheel is also the wheel click button.
-        let held = turning.contains(.main) ? held.union([0x0052]) : held
-        if let thumbWheel { light(thumbWheel, turning.contains(.thumb) ? .systemGreen : .black, intensity: turning.contains(.thumb) ? 1.2 : 0) }
+        let held = held.union(turning.map { $0 == .main ? 0x0052 : Control.thumbWheelRight })
         for (id, entities) in parts {
             let glow: (color: NSColor, intensity: Float) =
                 held.contains(id) ? (.systemGreen, 1.2) : id == selection ? (.controlAccentColor, 0.9) : id == hovered ? (.controlAccentColor, 0.35) : (.black, 0)

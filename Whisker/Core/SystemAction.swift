@@ -7,7 +7,7 @@ enum SystemAction: String, Codable, CaseIterable, Identifiable {
     case screenshotArea, screenshotTools
     case playPause, nextTrack, previousTrack, mute, volumeUp, volumeDown, brightnessUp, brightnessDown
     case copy, paste, cut, undo, redo, selectAll, emoji
-    case back, forward, middleClick, closeWindow, newTab, reopenTab
+    case back, forward, middleClick, closeWindow, newTab, reopenTab, previousTab, nextTab, zoomIn, zoomOut
 
     enum Category: String, CaseIterable {
         case system = "System", media = "Media", editing = "Editing", browsing = "Windows and browsing"
@@ -63,6 +63,11 @@ enum SystemAction: String, Codable, CaseIterable, Identifiable {
         case .middleClick: ("Middle Click", "computermouse", .browsing, .click(.center))
         case .closeWindow: ("Close Window", "xmark.square", .browsing, .letter("w", .maskCommand))
         case .newTab: ("New Tab", "plus.square.on.square", .browsing, .letter("t", .maskCommand))
+        case .previousTab: ("Previous Tab", "arrow.left.to.line", .browsing, .key(kVK_Tab, [.maskControl, .maskShift]))
+        case .nextTab: ("Next Tab", "arrow.right.to.line", .browsing, .key(kVK_Tab, .maskControl))
+        // The number pad has these keys in the same place on every layout.
+        case .zoomIn: ("Zoom In", "plus.magnifyingglass", .browsing, .key(kVK_ANSI_KeypadPlus, [.maskCommand, .maskNumericPad]))
+        case .zoomOut: ("Zoom Out", "minus.magnifyingglass", .browsing, .key(kVK_ANSI_KeypadMinus, [.maskCommand, .maskNumericPad]))
         case .reopenTab: ("Reopen Tab", "arrow.counterclockwise", .browsing, .letter("t", [.maskShift, .maskCommand]))
         }
     }

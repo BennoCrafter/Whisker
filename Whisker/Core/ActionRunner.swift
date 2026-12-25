@@ -29,6 +29,13 @@ enum Synthetic {
         }
     }
 
+    /// Positive is to the right. Generated events skip the "natural scrolling" setting, so it is applied here.
+    static func scrollSideways(_ lines: Int) {
+        let isNatural = UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true
+        CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 0, wheel2: Int32(isNatural ? lines : -lines), wheel3: 0)?
+            .post(tap: .cghidEventTap)
+    }
+
     static func type(_ text: String) {
         // One event carries at most 20 UTF-16 units. Characters are never split.
         var chunk = ""
