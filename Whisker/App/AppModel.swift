@@ -88,6 +88,8 @@ final class AppModel {
     /// Takes over only the buttons that do something else in the current app.
     private func updateButtons() {
         for mouse in hub.mice {
+            mouse.showsInput = isTesting
+            if testPages == 0 { mouse.clearLog() }
             let changeable = mouse.controls.filter(\.isChangeable).map(\.id)
             mouse.takeOver(Set(changeable.filter { isTesting || config.action(for: $0, in: frontApp) != .standard }))
         }

@@ -17,8 +17,8 @@ struct TestPage: View {
                     ForEach(mouse.controls) { ControlTile(control: $0, isHeld: mouse.held.contains($0.id)) }
                 }
                 HStack {
-                    WheelTile(title: "Scroll wheel", symbol: "arrow.up.and.down", position: mouse.wheelPosition)
-                    WheelTile(title: "Thumb wheel", symbol: "arrow.left.and.right", position: mouse.thumbWheelPosition)
+                    WheelTile(title: "Scroll wheel", symbols: ("arrow.up", "arrow.down"), direction: mouse.turning[.main])
+                    WheelTile(title: "Thumb wheel", symbols: ("arrow.right", "arrow.left"), direction: mouse.turning[.thumb])
                 }
                 if !mouse.waveforms.isEmpty {
                     GroupBox("Vibration") {
@@ -49,6 +49,7 @@ struct TestPage: View {
             .padding(20)
         }
         .showsPressesOnly()
+        .onAppear { mouse.clearLog() }
         // The Buttons page has no such switch, so it must not stay on there.
         .onDisappear { model.runsActionsInTest = false }
     }
@@ -90,18 +91,29 @@ private struct ControlTile: View {
 
 private struct WheelTile: View {
     let title: String
-    let symbol: String
-    let position: Int
+    /// The arrows for direction 1 and -1.
+    let symbols: (String, String)
+    let direction: Int?
 
     var body: some View {
         HStack {
-            Image(systemName: symbol).font(.title3)
             Text(title)
             Spacer()
-            Text("\(position)").monospacedDigit().contentTransition(.numericText(value: Double(position)))
+            arrow(symbols.1, isLit: direction == -1)
+            arrow(symbols.0, isLit: direction == 1)
         }
         .padding(14)
         .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 12))
-        .animation(.snappy(duration: 0.15), value: position)
+        .animation(.snappy(duration: 0.15), value: direction)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(direction == nil ? "Not turning" : "Turning")
+    }
+
+    private func arrow(_ symbol: String, isLit: Bool) -> some View {
+        Image(systemName: symbol)
+            .fontWeight(.semibold)
+            .foregroundStyle(isLit ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
+            .frame(width: 30, height: 30)
+            .background(isLit ? AnyShapeStyle(.green.gradient) : AnyShapeStyle(.quaternary), in: .circle)
     }
 }

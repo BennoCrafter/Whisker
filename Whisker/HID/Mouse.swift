@@ -18,8 +18,10 @@ final class Mouse: @MainActor Identifiable {
     private(set) var controls: [Control] = []
     private(set) var held: Set<UInt16> = []
     private(set) var log: [LogEntry] = []
-    private(set) var wheelPosition = 0
-    private(set) var thumbWheelPosition = 0
+    /// The direction of each wheel while it turns: 1 is up or right, -1 is down or left.
+    private(set) var turning: [Wheel: Int] = [:]
+
+    enum Wheel { case main, thumb }
 
     private(set) var battery: Int?
     private(set) var isCharging = false
@@ -39,6 +41,9 @@ final class Mouse: @MainActor Identifiable {
     @ObservationIgnored private var indexes: [HIDPP.Feature: UInt8] = [:]
     @ObservationIgnored private var logCount = 0
     @ObservationIgnored private var isPlayingHaptic = false
+    @ObservationIgnored private var wheelStops: [Wheel: Task<Void, Never>] = [:]
+    /// Wheels and events are followed only while a page shows them.
+    @ObservationIgnored var showsInput = false
 
     init(channel: Channel, index: UInt8) {
         self.channel = channel
@@ -334,8 +339,16 @@ final class Mouse: @MainActor Identifiable {
         set(Control.standard[number - 1], down: isDown)
     }
 
-    func scrolled(_ amount: Int) { wheelPosition += amount }
-    func thumbScrolled(_ amount: Int) { thumbWheelPosition += amount }
+    func turned(_ wheel: Wheel, by amount: Int) {
+        guard showsInput, amount != 0 else { return }
+        if turning[wheel] != amount.signum() { turning[wheel] = amount.signum() }
+        // Every further step restarts the wait, as the mouse does not say when a wheel stops.
+        wheelStops[wheel]?.cancel()
+        wheelStops[wheel] = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            if !Task.isCancelled { turning[wheel] = nil }
+        }
+    }
 
     private func set(_ id: UInt16, down: Bool) {
         guard held.contains(id) != down else { return }
@@ -353,6 +366,7 @@ final class Mouse: @MainActor Identifiable {
     func clearLog() { log = [] }
 
     private func note(_ text: String) {
+        guard showsInput else { return }
         logCount += 1
         log.insert(LogEntry(id: logCount, text: text), at: 0)
         if log.count > 200 { log.removeLast() }

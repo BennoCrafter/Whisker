@@ -7,7 +7,7 @@ struct MouseModelView: View {
     let controls: [Control]
     let selection: UInt16?
     let held: Set<UInt16>
-    let thumbWheelPosition: Int
+    let turning: Set<Mouse.Wheel>
     let onSelect: (UInt16) -> Void
 
     @State private var scene = MouseScene()
@@ -18,7 +18,6 @@ struct MouseModelView: View {
     @GestureState private var drag = CGSize.zero
     @GestureState private var pinch = 1.0
     @State private var aspect = 1.0
-    @State private var isThumbWheelTurning = false
 
     var body: some View {
         RealityView { content in
@@ -26,22 +25,16 @@ struct MouseModelView: View {
             await scene.load(url)
             content.add(scene.root)
             scene.content = content
-            scene.show(selection: selection, hovered: hovered, held: held, isThumbWheelTurning: isThumbWheelTurning)
+            scene.show(selection: selection, hovered: hovered, held: held, turning: turning)
         } update: { _ in
             scene.rotate(
                 yaw: yaw + drag.width * 0.01,
                 pitch: Self.limit(pitch + drag.height * 0.01),
                 zoom: min(max(zoom * pinch, 0.6), 2.2) * min(1, aspect)
             )
-            scene.show(selection: selection, hovered: hovered, held: held, isThumbWheelTurning: isThumbWheelTurning)
+            scene.show(selection: selection, hovered: hovered, held: held, turning: turning)
         } placeholder: {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .onChange(of: thumbWheelPosition) { isThumbWheelTurning = true }
-        // Every further step restarts the wait, so the wheel stays lit while it turns.
-        .task(id: thumbWheelPosition) {
-            try? await Task.sleep(for: .milliseconds(300))
-            if !Task.isCancelled { isThumbWheelTurning = false }
         }
         // The camera fits the height, so a narrow view needs a smaller mouse.
         .onGeometryChange(for: Double.self) { $0.size.width / max($0.size.height, 1) } action: { aspect = $0 }
@@ -73,7 +66,8 @@ struct MouseModelView: View {
     }
 
     private var caption: String {
-        if isThumbWheelTurning { return "Thumb wheel" }
+        if turning.contains(.thumb) { return "Thumb wheel" }
+        if turning.contains(.main) { return "Scroll wheel" }
         let pressed = controls.first { held.contains($0.id) }
         return (pressed ?? controls.first { $0.id == hovered })?.name ?? "Click a button to change it. Actions are off on this page."
     }
@@ -106,7 +100,7 @@ private final class MouseScene {
     private var parts: [UInt16: [ModelEntity]] = [:]
     private var thumbWheel: ModelEntity?
     private var materials: [ObjectIdentifier: [any RealityKit.Material]] = [:]
-    private var shown: (selection: UInt16?, hovered: UInt16?, held: Set<UInt16>, isThumbWheelTurning: Bool) = (nil, nil, [], false)
+    private var shown: (selection: UInt16?, hovered: UInt16?, held: Set<UInt16>, turning: Set<Mouse.Wheel>) = (nil, nil, [], [])
 
     func load(_ url: URL) async {
         guard pivot.children.isEmpty, let model = try? await Entity(contentsOf: url) else { return }
@@ -187,10 +181,12 @@ private final class MouseScene {
         return (-atan2(Double(center.x), max(Double(center.z), 0.05)), 0.55)
     }
 
-    func show(selection: UInt16?, hovered: UInt16?, held: Set<UInt16>, isThumbWheelTurning: Bool) {
-        guard shown != (selection, hovered, held, isThumbWheelTurning) else { return }
-        shown = (selection, hovered, held, isThumbWheelTurning)
-        if let thumbWheel { light(thumbWheel, isThumbWheelTurning ? .systemGreen : .black, intensity: isThumbWheelTurning ? 1.2 : 0) }
+    func show(selection: UInt16?, hovered: UInt16?, held: Set<UInt16>, turning: Set<Mouse.Wheel>) {
+        guard shown != (selection, hovered, held, turning) else { return }
+        shown = (selection, hovered, held, turning)
+        // The scroll wheel is also the wheel click button.
+        let held = turning.contains(.main) ? held.union([0x0052]) : held
+        if let thumbWheel { light(thumbWheel, turning.contains(.thumb) ? .systemGreen : .black, intensity: turning.contains(.thumb) ? 1.2 : 0) }
         for (id, entities) in parts {
             let glow: (color: NSColor, intensity: Float) =
                 held.contains(id) ? (.systemGreen, 1.2) : id == selection ? (.controlAccentColor, 0.9) : id == hovered ? (.controlAccentColor, 0.35) : (.black, 0)

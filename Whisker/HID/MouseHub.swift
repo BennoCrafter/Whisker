@@ -171,8 +171,8 @@ final class MouseHub {
         guard let mouse = mice.first(where: { $0.channel.device === device }) ?? mice.first(where: \.isOnReceiver) else { return }
         switch page {
         case kHIDPage_Button: mouse.standardButton(usage, isDown: value != 0)
-        case kHIDPage_GenericDesktop: if value != 0 { mouse.scrolled(value) }
-        default: if value != 0 { mouse.thumbScrolled(value) }
+        case kHIDPage_GenericDesktop: mouse.turned(.main, by: value)
+        default: mouse.turned(.thumb, by: value)
         }
     }
 }
